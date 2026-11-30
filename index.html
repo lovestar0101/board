@@ -33,7 +33,7 @@
 #ledger .lside{display:flex;justify-content:space-between;gap:8px;font-size:13px}#ledger .lside b{color:var(--accent)}
 #ledger .lnav{display:flex;position:sticky;bottom:0;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:4px;gap:2px;margin-top:16px;z-index:1}#ledger .lnav button{flex:1;min-width:0;background:transparent;color:var(--muted);font-size:13px;padding:8px 2px}#ledger .lnav button[aria-selected=true]{color:var(--ink);background:var(--soft)}
 #ledger input,#ledger select{font:inherit;min-width:0;width:100%;max-width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px}#ledger label{display:block;font-size:14px;margin:10px 0 5px}#ledger .lcontrols{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
-#ledger .lmonth{font-size:13px;display:grid;gap:5px}#ledger .lmonth>div{display:flex;justify-content:space-between;gap:8px}#ledger .ldelete{display:block;font-size:11px;padding:2px 6px;min-height:44px;background:transparent;color:var(--red);margin-left:auto}#ledger .lsave{width:100%;margin-top:16px}
+#ledger .lmonth{font-size:13px;display:grid;gap:5px}#ledger .lmonth>div{display:flex;justify-content:space-between;gap:8px}#ledger .ldelete{display:block;font-size:11px;padding:2px 6px;min-height:44px;background:transparent;color:var(--red);margin-left:auto}#ledger .lsave{width:100%;margin-top:16px}#ledger .lboxpick{display:flex;align-items:center;gap:6px;min-height:44px;font-size:14px;color:var(--accent,#2563eb);cursor:pointer}#ledger .lboxpick input{width:20px;height:20px;margin:0}
 
 .mbar{display:flex;height:14px;border-radius:999px;overflow:hidden;background:var(--line,#ddd);margin:6px 0}.mbar i{display:block;height:100%}.mleg{display:grid;gap:4px;font-size:14px}.mleg div{display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center}.mdot{width:10px;height:10px;border-radius:50%;display:inline-block}#ledger .card>.muted{font-size:14px;margin-top:8px}</style>
 <main>
@@ -158,7 +158,7 @@ function showTab(t){if(!['main','money','ledger','moim'].includes(t))t='main';ta
 for(const b of document.querySelectorAll('.tabs button[data-tab]'))b.addEventListener('click',()=>showTab(b.dataset.tab));for(const b of document.querySelectorAll('#monthtabs button'))b.addEventListener('click',()=>{mon=b.dataset.m;if(data)renderMoney();});showTab(tab);
 function updateStatus(){if(!data)return;const mins=Math.max(0,Math.floor((Date.now()-new Date(data.generated_at).getTime())/60000)), old=stale(data.generated_at)||Object.values(data.ai).some(item=>stale(item.ok_at));const s=$('status');s.classList.toggle('warn',old||fetchFailed);s.textContent=old?(stale(data.generated_at)?`⚠️ ${mins}분 전 갱신 — 노트북이 꺼져 있을 수 있어요`:'⚠️ AI 한도 갱신이 늦거나 미확인인 항목이 있어요'):fetchFailed?'⚠️ 새 자료를 받지 못했어요 — 마지막 자료 표시 중':'✅ '+clock(new Date(data.generated_at))+' 갱신';}
 const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-async function readData(pw){const response=await fetch('data.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw new Error('fetch');const e=await response.json();if(e.v!==1)throw new Error('version');if(e.ui&&e.ui!=='8f3a5672a2'&&!location.search.includes('v='+e.ui)){location.replace(location.pathname+'?v='+e.ui);return new Promise(()=>{});}const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);const aes=await crypto.subtle.deriveKey({name:'PBKDF2',salt:bytes(e.salt),iterations:200000,hash:'SHA-256'},key,{name:'AES-GCM',length:256},false,['decrypt']);const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(e.iv)},aes,bytes(e.ct));const value=JSON.parse(new TextDecoder().decode(plain));if(!value.blogs||!value.ai||!Number.isFinite(new Date(value.generated_at).getTime()))throw new Error('data');return value;}
+async function readData(pw){const response=await fetch('data.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw new Error('fetch');const e=await response.json();if(e.v!==1)throw new Error('version');if(e.ui&&e.ui!=='64a54333b3'&&!location.search.includes('v='+e.ui)){location.replace(location.pathname+'?v='+e.ui);return new Promise(()=>{});}const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);const aes=await crypto.subtle.deriveKey({name:'PBKDF2',salt:bytes(e.salt),iterations:200000,hash:'SHA-256'},key,{name:'AES-GCM',length:256},false,['decrypt']);const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(e.iv)},aes,bytes(e.ct));const value=JSON.parse(new TextDecoder().decode(plain));if(!value.blogs||!value.ai||!Number.isFinite(new Date(value.generated_at).getTime()))throw new Error('data');return value;}
 async function unlock(pw){const token=++session;$('error').textContent='';$('open').disabled=true;try{const result=await readData(pw);if(token!==session)return;password=pw;data=result;fetchFailed=false;try{localStorage.setItem(KEY,pw);}catch{}$('password').value='';$('gate').hidden=true;$('dashboard').hidden=false;$('lock').hidden=false;render();ledgerAuto(pw);}catch{if(token===session){$('error').textContent='열지 못했어요. 암호와 인터넷 연결을 확인해 주세요.';try{localStorage.removeItem(KEY);}catch{}}}finally{$('open').disabled=false;}}
 $('form').addEventListener('submit',e=>{e.preventDefault();unlock($('password').value);});
 $('lock').addEventListener('click',()=>{session++;password='';data=null;try{localStorage.removeItem(KEY);}catch{}$('blogs').replaceChildren();$('ai').replaceChildren();$('status').textContent='';$('dashboard').hidden=true;$('lock').hidden=true;$('gate').hidden=false;$('error').textContent='';$('password').focus();});
@@ -222,7 +222,11 @@ const ledgerStore={
   }
 };
 const LEDGER_KINDS=['지출','환불·취소','고정비','저축','부수입','송금 받음'];
+// 2026-11-30 사용자: 11월부터 부수입은 줄마다 체크해서 그달 상자에 넣을지 고름. 선택은 '상자선택' 항목으로 암호화해 저장(같은 ID 덮어쓰기)
+const LEDGER_BOX='상자선택', LEDGER_BOX_MARK='✅ 이번 달 상자에 넣음';
+const ledgerBoxId=(x,month)=>('box-'+ledgerDay(x,month)+'-'+(x.t||'').replace(/\D/g,'').slice(0,4)+'-'+Math.abs(x.a)).slice(0,80);
 function ledgerValidateEntry(x){
+  if(x&&x.k===LEDGER_BOX){if(!ledgerDate(x.d)||x.a!==1||!['on','off'].includes(x.w)||typeof x.s!=='string'||!/^box-[0-9-]{1,76}$/.test(x.s))throw Error('항목');return x;}
   if(!x||!ledgerDate(x.d)||!LEDGER_KINDS.includes(x.k)||!Number.isSafeInteger(x.a)||x.a===0||Math.abs(x.a)>1000000000000||!['s','w','c','t'].every(k=>typeof x[k]==='string'&&x[k].length<=200))throw Error('항목');
   if((['지출','고정비'].includes(x.k)?-1:1)*x.a<=0)throw Error('금액');
   return x;
@@ -242,7 +246,7 @@ function ledgerValidateData(value){
 function ledgerRecalculate(base,entries){
   const m={...base,items:[...(base.items||[])],notes:[...(base.notes||[])]};
   for(const x of entries){
-    if(x.d.slice(0,7)!==m.month)continue;
+    if(x.d.slice(0,7)!==m.month||x.k===LEDGER_BOX)continue;
     // 2026-11-22: 휴대폰 입력이 원본 자료와 같은 날·같은 금액이면 두 번 빼지 않음(목록엔 '중복'으로 남겨 삭제 가능)
     if((base.items||[]).some(i=>i.d===x.d.slice(5)&&i.a===x.a&&i.k===x.k)){m.items.push({...x,w:['중복 · 계산에서 뺌',x.w].filter(Boolean).join(' · ')});continue;}
     m.items.push(x);
@@ -253,6 +257,15 @@ function ledgerRecalculate(base,entries){
     else if(x.k==='저축'){m.saving+=a;m.left-=a;}
     else if(x.k==='부수입'){m.side+=a;if(m.month<='2026-10'){m.side_in_box+=a;m.box+=a;m.left+=a;}}
     else if(x.k==='송금 받음')m.unknown_got+=a;
+  }
+  if(m.month>='2026-11'){
+    const pick=new Map(entries.filter(x=>x.k===LEDGER_BOX).map(x=>[x.s,x.w==='on']));
+    m.items=m.items.map(x=>{
+      if(x.k!=='부수입'||(x.w||'').startsWith('중복'))return x;
+      const id=ledgerBoxId(x,m.month),was=!x.id&&(x.w||'').includes(LEDGER_BOX_MARK),on=pick.has(id)?pick.get(id):was,a=Math.abs(x.a);
+      if(on!==was){const s=on?a:-a;m.side_in_box+=s;m.box+=s;m.left+=s;}
+      return {...x,boxId:id,boxOn:on,w:(x.w||'').replace(' · '+LEDGER_BOX_MARK,'').replace(LEDGER_BOX_MARK,'')};
+    });
   }
   m.ok=m.left>=0;
   return m;
@@ -307,6 +320,8 @@ function ledgerList(host,items,month){
       const title=element('b','',x.s||x.w||x.k);title.append(element('span','ltag',' '+ledgerCategory(x)));
       desc.append(title,element('small','',[x.p&&'💳 '+x.p,x.w,x.c].filter(Boolean).join(' · ')));
       row.append(element('div','licon',({'고정비':'🚌','저축':'💙','부수입':'💜','송금':'↔️','입금':'💚','저금통':'🐷','실수':'↩️','고정':'📌','이자':'🪙'})[ledgerCategory(x)]||'🛍️'),desc,amt);
+      if(x.boxId){const lab=element('label','lboxpick'),cb=element('input');cb.type='checkbox';cb.checked=x.boxOn;lab.append(cb,document.createTextNode(' 이번 달 상자에 넣기'));
+        cb.addEventListener('change',()=>ledgerBoxPick(x,month,cb));desc.append(lab);}
       if(x.id){const del=element('button','ldelete','삭제');del.type='button';del.setAttribute('aria-label',(x.s||x.k)+' 입력 삭제');del.addEventListener('click',()=>ledgerDelete(x.id));amt.append(del);}
       host.append(row);
     }
@@ -337,6 +352,17 @@ function ledgerHome(host,m,months){
   const list=element('article','card'),recent=m.items.filter(x=>['지출','고정비','환불·취소'].includes(x.k)).sort((a,b)=>(ledgerDay(b,m.month)+b.t).localeCompare(ledgerDay(a,m.month)+a.t)).slice(0,5);ledgerList(list,recent,m.month);host.append(list);
   const side=element('article','card lside');side.append(element('span','','💜 부수입 모으기 (11월부터 상자와 따로)'),element('b','',won(months.filter(x=>x.month>='2026-11').reduce((s,x)=>s+x.side-x.side_in_box,0))));host.append(side);
   host.append(element('p','lnote',`송금 (용도 모름) · 보낸 돈 ${won(m.unknown_sent)} · 받은 돈 ${won(m.unknown_got)} — 남은 돈 계산에서 제외해요.`));
+}
+async function ledgerBoxPick(x,month,cb){
+  if(ledgerBusy){cb.checked=!cb.checked;return;}
+  ledgerBusy=true;cb.disabled=true;const epoch=ledgerEpoch,pw=ledgerPassword,id=x.boxId;
+  const entry={d:ledgerDay(x,month),t:'',k:LEDGER_BOX,c:'',s:id,w:cb.checked?'on':'off',a:1};
+  try{
+    const envelope=await ledgerEncrypt(entry,pw);if(epoch!==ledgerEpoch)return;
+    await ledgerStore.put(id,envelope);if(epoch!==ledgerEpoch)return;
+    ledgerAdded[id]={...entry,id};ledgerRender();ledgerMessage(cb.checked?'이번 달 상자에 넣었어요.':'상자에서 뺐어요. 부수입 모으기로 가요.');
+  }catch{cb.checked=!cb.checked;ledgerMessage('저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.');}
+  finally{ledgerBusy=false;cb.disabled=false;}
 }
 async function ledgerDelete(id){
   if(ledgerBusy||!confirm('이 입력 항목을 삭제할까요?'))return;
