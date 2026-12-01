@@ -35,6 +35,15 @@
 #ledger input,#ledger select{font:inherit;min-width:0;width:100%;max-width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px}#ledger label{display:block;font-size:14px;margin:10px 0 5px}#ledger .lcontrols{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
 #ledger .lmonth{font-size:13px;display:grid;gap:5px}#ledger .lmonth>div{display:flex;justify-content:space-between;gap:8px}#ledger .ldelete{display:block;font-size:11px;padding:2px 6px;min-height:44px;background:transparent;color:var(--red);margin-left:auto}#ledger .lsave{width:100%;margin-top:16px}
 
+/* 2026-12-01 사용자: 가독성 좋게 다시 — 흐름표(한 줄에 이름·금액), 메모 카드, 내역 두 줄 정리 */
+#ledger .lflow{margin-top:6px}#ledger .lflow>div{display:grid;grid-template-columns:12px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}#ledger .lflow i{width:10px;height:10px;border-radius:3px}#ledger .lflow b{font-variant-numeric:tabular-nums;white-space:nowrap}#ledger .lflow small{display:block;font-size:12px;color:var(--muted);line-height:1.35}
+#ledger .lflow .lin{font-weight:700}#ledger .lflow .ltotal{border-bottom:0;border-top:2px solid var(--ink);margin-top:-1px;font-weight:700;font-size:15px}#ledger .lflow .ltotal b{font-size:17px}#ledger b.low,#ledger .low b{color:var(--red)}
+#ledger .lmemo h3{margin:0 0 8px;font-size:15px}#ledger .lmemo ul{margin:0;padding-left:18px;font-size:13.5px;line-height:1.6}#ledger .lmemo li+li{margin-top:8px}
+#ledger .lpill{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--soft);color:var(--accent);margin-left:6px;vertical-align:1px}
+#ledger .ldate{font-weight:700;color:var(--ink);font-size:13px;padding:14px 0 6px}#ledger .ldate span+span{color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
+#ledger .ldesc b{display:flex;align-items:center;min-width:0;font-size:15px}#ledger .lname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}#ledger .lpill{flex-shrink:0}#ledger .ldesc small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.4;margin-top:2px;font-size:13px}
+#ledger .litem{cursor:pointer}#ledger .litem.open .lname{white-space:normal}#ledger .litem.open .ldesc small{-webkit-line-clamp:unset;display:block}#ledger .lflow small{font-size:13px}
+#ledger .lamount{font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums}#ledger .lamount.plus{color:var(--green)}#ledger .licon{font-size:18px;width:38px;height:38px}
 .mbar{display:flex;height:14px;border-radius:999px;overflow:hidden;background:var(--line,#ddd);margin:6px 0}.mbar i{display:block;height:100%}.mleg{display:grid;gap:4px;font-size:14px}.mleg div{display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center}.mdot{width:10px;height:10px;border-radius:50%;display:inline-block}#ledger .card>.muted{font-size:14px;margin-top:8px}</style>
 <main>
   <header class="top"><div><div class="eyebrow">MY DAILY BOARD</div><h1>나의 현황판</h1></div><button id="lock" class="lock" aria-label="암호를 잊고 잠그기" hidden>🔒</button></header>
@@ -158,7 +167,7 @@ function showTab(t){if(!['main','money','ledger','moim'].includes(t))t='main';ta
 for(const b of document.querySelectorAll('.tabs button[data-tab]'))b.addEventListener('click',()=>showTab(b.dataset.tab));for(const b of document.querySelectorAll('#monthtabs button'))b.addEventListener('click',()=>{mon=b.dataset.m;if(data)renderMoney();});showTab(tab);
 function updateStatus(){if(!data)return;const mins=Math.max(0,Math.floor((Date.now()-new Date(data.generated_at).getTime())/60000)), old=stale(data.generated_at)||Object.values(data.ai).some(item=>stale(item.ok_at));const s=$('status');s.classList.toggle('warn',old||fetchFailed);s.textContent=old?(stale(data.generated_at)?`⚠️ ${mins}분 전 갱신 — 노트북이 꺼져 있을 수 있어요`:'⚠️ AI 한도 갱신이 늦거나 미확인인 항목이 있어요'):fetchFailed?'⚠️ 새 자료를 받지 못했어요 — 마지막 자료 표시 중':'✅ '+clock(new Date(data.generated_at))+' 갱신';}
 const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-async function readData(pw){const response=await fetch('data.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw new Error('fetch');const e=await response.json();if(e.v!==1)throw new Error('version');if(e.ui&&e.ui!=='ae602ad671'&&!location.search.includes('v='+e.ui)){location.replace(location.pathname+'?v='+e.ui);return new Promise(()=>{});}const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);const aes=await crypto.subtle.deriveKey({name:'PBKDF2',salt:bytes(e.salt),iterations:200000,hash:'SHA-256'},key,{name:'AES-GCM',length:256},false,['decrypt']);const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(e.iv)},aes,bytes(e.ct));const value=JSON.parse(new TextDecoder().decode(plain));if(!value.blogs||!value.ai||!Number.isFinite(new Date(value.generated_at).getTime()))throw new Error('data');return value;}
+async function readData(pw){const response=await fetch('data.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw new Error('fetch');const e=await response.json();if(e.v!==1)throw new Error('version');if(e.ui&&e.ui!=='cb114a75f0'&&!location.search.includes('v='+e.ui)){location.replace(location.pathname+'?v='+e.ui);return new Promise(()=>{});}const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);const aes=await crypto.subtle.deriveKey({name:'PBKDF2',salt:bytes(e.salt),iterations:200000,hash:'SHA-256'},key,{name:'AES-GCM',length:256},false,['decrypt']);const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(e.iv)},aes,bytes(e.ct));const value=JSON.parse(new TextDecoder().decode(plain));if(!value.blogs||!value.ai||!Number.isFinite(new Date(value.generated_at).getTime()))throw new Error('data');return value;}
 async function unlock(pw){const token=++session;$('error').textContent='';$('open').disabled=true;try{const result=await readData(pw);if(token!==session)return;password=pw;data=result;fetchFailed=false;try{localStorage.setItem(KEY,pw);}catch{}$('password').value='';$('gate').hidden=true;$('dashboard').hidden=false;$('lock').hidden=false;render();ledgerAuto(pw);}catch{if(token===session){$('error').textContent='열지 못했어요. 암호와 인터넷 연결을 확인해 주세요.';try{localStorage.removeItem(KEY);}catch{}}}finally{$('open').disabled=false;}}
 $('form').addEventListener('submit',e=>{e.preventDefault();unlock($('password').value);});
 $('lock').addEventListener('click',()=>{session++;password='';data=null;try{localStorage.removeItem(KEY);}catch{}$('blogs').replaceChildren();$('ai').replaceChildren();$('status').textContent='';$('dashboard').hidden=true;$('lock').hidden=true;$('gate').hidden=false;$('error').textContent='';$('password').focus();});
@@ -297,6 +306,7 @@ function ledgerCategory(x){
   if(x.k.startsWith('송금'))return '송금';
   return x.k;
 }
+function ledgerIcon(x){const t=(x.c||'')+' '+(x.s||'');for(const [k,e] of [['환불','↩️'],['반려','🐱'],['동물','🐱'],['사료','🐱'],['카페','☕'],['간식','🍢'],['외식','🍽️'],['식비','🍚'],['식재료','🍚'],['마트','🍚'],['교통','🚌'],['택시','🚕'],['기차','🚆'],['여행','🚆'],['반려','🐱'],['동물','🐱'],['선물','🎁'],['꽃','🎁'],['의료','💊'],['약국','💊'],['미용','💇'],['구독','📺'],['게임','🎮'],['문화','🎮'],['놀이','🎮'],['캠핑','⛺'],['금융','🏦'],['연회비','🏦'],['생활','🧺'],['쇼핑','📦'],['쿠팡','📦'],['택배','📦']])if(t.includes(k))return e;return '🛍️';}
 function ledgerList(host,items,month){
   const ordered=[...items].sort((a,b)=>(ledgerDay(b,month)+(b.t||'')).localeCompare(ledgerDay(a,month)+(a.t||''))),groups=new Map();
   for(const x of ordered){const d=ledgerDay(x,month);if(!groups.has(d))groups.set(d,[]);groups.get(d).push(x);}
@@ -304,10 +314,11 @@ function ledgerList(host,items,month){
   for(const [d,rows] of groups){
     const h=element('div','ldate');h.append(element('span','',new Date(d+'T12:00:00+09:00').toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',weekday:'short'})),element('span','',won(rows.reduce((s,x)=>s+x.a,0))));host.append(h);
     for(const x of rows){
-      const row=element('div','litem'),desc=element('div','ldesc'),amt=element('div','lamount',won(x.a));
-      const title=element('b','',x.s||x.w||x.k);title.append(element('span','ltag',' '+ledgerCategory(x)));
-      desc.append(title,element('small','',[x.p&&'💳 '+x.p,x.w,x.c].filter(Boolean).join(' · ')));
-      row.append(element('div','licon',({'고정비':'🚌','저축':'💙','부수입':'💜','송금':'↔️','입금':'💚','저금통':'🐷','실수':'↩️','고정':'📌','이자':'🪙'})[ledgerCategory(x)]||'🛍️'),desc,amt);
+      const row=element('div','litem'),desc=element('div','ldesc'),amt=element('div','lamount'+(x.a>0?' plus':''),(x.a>0?'+':'')+won(x.a));
+      const cat=ledgerCategory(x),title=element('b');title.append(element('span','lname',x.s||x.w||x.k));if(cat!=='쓴 돈')title.append(element('span','lpill',cat));
+      row.addEventListener('click',e=>{if(!e.target.closest('button'))row.classList.toggle('open');});   // 눌러서 잘린 글 펼치기
+      desc.append(title,element('small','',[x.w,x.c,x.p&&'💳 '+x.p].filter(Boolean).join(' · ')));
+      row.append(element('div','licon',({'고정비':'📌','저축':'💙','부수입':'💜','송금':'↔️','입금':'💚','저금통':'🐷','실수':'↩️','고정':'📌','이자':'🪙'})[cat]||ledgerIcon(x)),desc,amt);
       if(x.id){const del=element('button','ldelete','삭제');del.type='button';del.setAttribute('aria-label',(x.s||x.k)+' 입력 삭제');del.addEventListener('click',()=>ledgerDelete(x.id));amt.append(del);}
       host.append(row);
     }
@@ -315,18 +326,21 @@ function ledgerList(host,items,month){
 }
 function ledgerHome(host,m,months){
   const card=element('article','card'),box=element('div','lbox','이번 달 상자 (지난달 월급'+(m.side_in_box?' + 부수입':'')+') ');box.append(element('b','',won(m.box)));
-  const hero=element('div','lhero','앞으로 쓸 수 있는 돈');hero.append(element('strong',m.left<0?'low':'',won(m.left)));card.append(box,hero);if(m.planned>0){const now=element('div','lnow'),row=(t,v)=>{const d=element('div','',t);d.append(element('b','',v));return d;};now.append(row('지금 남은 돈 (예정 빠지기 전)',won(m.left+m.planned)),row('아직 빠질 예정 (고정비·저축)','-'+won(m.planned)));card.append(now);}
-  if(m.month===ledgerToday().slice(0,7)){
+  const hero=element('div','lhero','앞으로 쓸 수 있는 돈');hero.append(element('strong',m.left<0?'low':'',won(m.left)));card.append(hero);if(m.planned>0){const now=element('div','lnow'),row=(t,v)=>{const d=element('div','',t);d.append(element('b','',v));return d;};now.append(row('지금 남은 돈 (예정 빠지기 전)',won(m.left+m.planned)),row('아직 빠질 예정 (고정비·저축)','-'+won(m.planned)));card.append(now);}
+  if(m.month===ledgerToday().slice(0,7)&&m.left>0){
     const today=ledgerToday(),days=new Date(Date.UTC(+today.slice(0,4),+today.slice(5,7),0)).getUTCDate()-Number(today.slice(8))+1;
     card.append(element('div','lday',`하루 ${won(Math.floor(m.left/days))}씩 · 남은 ${days}일`));
   }
   const dx=m.date_extra||0;   // 11/30 사용자: 회비 40만 말고 더 보낸 돈은 따로
-  const values=[['고정비',m.fixed,'--lf'],['데이트통장 (회비)',m.date-dx,'--ld'],...(dx?[['데이트통장 따로 (남은 월급·청약·티빙)',dx,'--ld']]:[]),['저축',m.saving,'--ls'],['쓴 돈',m.spent,'--lu'],['남은 돈',m.left,'--lr']],total=values.reduce((s,x)=>s+Math.max(0,x[1]),0),bar=element('div','lbar'),legend=element('div','llegend');
-  bar.setAttribute('role','img');bar.setAttribute('aria-label',values.map(x=>x[0]+' '+won(x[1])).join(', '));
-  for(const [name,value,color] of values){const part=element('span');part.style.width=(total?Math.max(0,value)/total*100:0)+'%';part.style.background=`var(${color})`;bar.append(part);const line=element('div'),dot=element('i');dot.style.background=`var(${color})`;line.append(dot,element('span','',name),element('b','',won(value)));legend.append(line);}
-  card.append(bar,legend);
-  if(m.left<0)card.append(element('p','low','초과액 '+won(-m.left)));
-  for(const note of m.notes)card.append(element('div','lnote','※ '+note));host.append(card);
+  const values=[['고정비','',m.fixed,'--lf'],['데이트통장 회비','',m.date-dx,'--ld'],...(dx?[['데이트통장 따로','남은 월급·청약·티빙',dx,'--ld']]:[]),['저축','',m.saving,'--ls'],['쓴 돈','',m.spent,'--lu'],['남은 돈','',m.left,'--lr']],total=values.reduce((s,x)=>s+Math.max(0,x[2]),0),bar=element('div','lbar'),flow=element('div','lflow');
+  bar.setAttribute('role','img');bar.setAttribute('aria-label',values.map(x=>x[0]+' '+won(x[2])).join(', '));
+  // 12/1 코덱스 검토: 금액은 숫자로 받아 부호를 붙임(환불이 더 많아 음수면 '+'), 적자면 '넘게 쓴 돈'을 양수로 빨갛게
+  const frow=(cls,color,name,sub,text)=>{const line=element('div',cls),dot=element('i'),label=element('span','',name);if(color)dot.style.background=`var(${color})`;if(sub)label.append(element('small','',sub));line.append(dot,label,element('b','',text));flow.append(line);};
+  frow('lin','','💰 들어온 돈',m.side_in_box?'지난달 월급 + 부수입':'지난달 월급',won(m.box));
+  for(const [name,sub,value,color] of values){const part=element('span');part.style.width=(total?Math.max(0,value)/total*100:0)+'%';part.style.background=`var(${color})`;bar.append(part);if(name!=='남은 돈')frow('',color,name,sub,(value<0?'+':'−')+won(Math.abs(value)));}
+  frow('ltotal'+(m.left<0?' low':''),'--lr',m.left<0?'넘게 쓴 돈':'남은 돈','',won(Math.abs(m.left)));
+  card.append(bar,flow);host.append(card);
+  if(m.notes.length){const mc=element('article','card lmemo'),ul=element('ul');mc.append(element('h3','','📝 메모'));for(const note of m.notes)ul.append(element('li','',note));mc.append(ul);host.append(mc);}
   if(m.regular){const rc=element('div','card');rc.append(element('div','lsection','📌 매달 나가는 돈 (누르면 펼쳐져요)'));
     for(const [g,label,color] of [['fixed','고정비','--lf'],['date','데이트통장','--ld'],['saving','저축','--ls']]){
       const list=Array.isArray(m.regular[g])?m.regular[g]:[],det=document.createElement('details'),sum=document.createElement('summary'),dot=element('i'),wait=list.filter(r=>!r.paid).length;
@@ -336,7 +350,7 @@ function ledgerHome(host,m,months){
     host.append(rc);}
   const heading=element('div','lsection','최근 쓴 돈'),all=element('button','ltextbtn','전체 보기 ›');all.addEventListener('click',()=>{ledgerView='items';ledgerFilter='전체';ledgerRender();});heading.append(all);host.append(heading);
   const list=element('article','card'),recent=m.items.filter(x=>['지출','고정비','환불·취소'].includes(x.k)).sort((a,b)=>(ledgerDay(b,m.month)+b.t).localeCompare(ledgerDay(a,m.month)+a.t)).slice(0,5);ledgerList(list,recent,m.month);host.append(list);
-  const side=element('article','card lside');side.append(element('span','','💜 부수입 모으기 (11월부터 상자와 따로)'),element('b','',won(months.filter(x=>x.month>='2026-11').reduce((s,x)=>s+x.side-x.side_in_box,0))));host.append(side);
+  const side=element('article','card lside');side.append(element('span','','💜 따로 모은 부수입'),element('b','',won(months.filter(x=>x.month>='2026-11').reduce((s,x)=>s+x.side-x.side_in_box,0))));host.append(side);
   host.append(element('p','lnote',`송금 (용도 모름) · 보낸 돈 ${won(m.unknown_sent)} · 받은 돈 ${won(m.unknown_got)} — 남은 돈 계산에서 제외해요.`));
 }
 async function ledgerDelete(id){
